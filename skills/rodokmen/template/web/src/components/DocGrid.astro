@@ -1,0 +1,35 @@
+---
+import PersonLink from './PersonLink.astro';
+const { items = [], excludeSlug = null } = Astro.props;
+const typLabel = { foto: 'Fotka', dokument: 'Dokument' };
+---
+<div class="docs">
+  {items.map((d) => {
+    const tagged = (d.people || []).filter((s) => s !== excludeSlug);
+    const meta = [d.year, d.place].filter(Boolean).join(' · ');
+    return (
+      <figure data-typ={d.typ || 'ostatni'}>
+        <a href={`/img/${d.img}.jpg`} target="_blank" rel="noopener">
+          <img src={`/img/${d.img}.jpg`} alt={d.caption} loading="lazy" />
+        </a>
+        <figcaption>
+          {(d.typ || meta) && (
+            <div class="doc-meta">
+              {d.typ && <span class="kind">{typLabel[d.typ] || d.typ}</span>}
+              {meta && <span>{meta}</span>}
+            </div>
+          )}
+          {d.caption && <p class="doc-cap">{d.caption}</p>}
+          {tagged.length > 0 && (
+            <div class="doc-people">
+              <span>{excludeSlug ? 'Na snímku také: ' : 'Osoby: '}</span>
+              {tagged.map((slug, i) => (
+                <>{i > 0 && ', '}<PersonLink slug={slug} showYears={false} /></>
+              ))}
+            </div>
+          )}
+        </figcaption>
+      </figure>
+    );
+  })}
+</div>

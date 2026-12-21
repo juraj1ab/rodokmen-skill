@@ -4,6 +4,7 @@ import PersonLink from '../../components/PersonLink.astro';
 import Record from '../../components/Record.astro';
 import Pedigree from '../../components/Pedigree.astro';
 import MobileTree from '../../components/MobileTree.astro';
+import DocGrid from '../../components/DocGrid.astro';
 import { people, families, lineByK, records, dateKey, href, statusClass } from '../../lib/data.js';
 
 export function getStaticPaths() {
@@ -12,6 +13,10 @@ export function getStaticPaths() {
 const p = people[Astro.params.slug];
 const line = p.line ? lineByK[p.line] : null;
 const recs = [...new Set(p.records)].filter((r) => records[r]).sort((a, b) => dateKey(records[a].date) - dateKey(records[b].date));
+const seenStudies = new Set();
+const relatedStudies = recs
+  .flatMap((rk) => records[rk]?.studies ?? [])
+  .filter((st) => (seenStudies.has(st.slug) ? false : seenStudies.add(st.slug)));
 const path = [...p.path].reverse().filter(Boolean);
 ---
 <Base title={p.name} description={`${p.name} ${p.years} – ${p.rel}`}>
@@ -24,6 +29,7 @@ const path = [...p.path].reverse().filter(Boolean);
     <span class="chip">{p.rel}</span>
     {line && <a class="chip" href={href.line(line.slug)}><span class="dot" style={`background:${line.color}`}></span>rod {line.name}</a>}
     <span class={`chip ${statusClass(p.st)}`}>{p.status}</span>
+    {p.fs && <a class="chip" href={`https://www.familysearch.org/tree/person/details/${p.fs}`} target="_blank" rel="noopener">FamilySearch: {p.fs} ↗</a>}
   </div>
 
   {p.also.length > 0 && (
@@ -57,7 +63,13 @@ const path = [...p.path].reverse().filter(Boolean);
       <div class="grid2">
         {p.side.map((s) => (
           <div class="card"><h3>{s.name}</h3><p class="small">{s.text}</p>
-            {s.records.length > 0 && <p class="small">Zápisy: {s.records.filter((r) => records[r]).map((r, i) => <>{i > 0 && ' · '}<a href={href.record(r)}>{records[r].date}</a></>)}</p>}
+            {(s.records.length > 0 || s.fs) && (
+              <p class="small">
+                {s.records.length > 0 && <>Zápisy: {s.records.filter((r) => records[r]).map((r, i) => <>{i > 0 && ' · '}<a href={href.record(r)}>{records[r].date}</a></>)}</>}
+                {s.records.length > 0 && s.fs && ' · '}
+                {s.fs && <a href={`https://www.familysearch.org/tree/person/details/${s.fs}`} target="_blank" rel="noopener">FS: {s.fs} ↗</a>}
+              </p>
+            )}
           </div>
         ))}
       </div>
@@ -70,8 +82,22 @@ const path = [...p.path].reverse().filter(Boolean);
 
   {p.docs.length > 0 && (
     <>
-      <h2>Rodinné dokumenty</h2>
-      <div class="docs">{p.docs.map((d) => <figure><a href={`/img/${d.img}.jpg`} target="_blank" rel="noopener"><img src={`/img/${d.img}.jpg`} alt={d.caption} loading="lazy" /></a><figcaption>{d.caption}</figcaption></figure>)}</div>
+      <h2>Rodinné dokumenty a fotografie</h2>
+      <DocGrid items={p.docs} excludeSlug={p.slug} />
+    </>
+  )}
+
+  {relatedStudies.length > 0 && (
+    <>
+      <h2>Související studie</h2>
+      <div class="grid2" style="margin:0.8rem 0 1.4rem;">
+        {relatedStudies.map((st) => (
+          <a class="card card-link" style={line ? `border-left:4px solid ${line.color}` : undefined} href={`/${st.slug}/`}>
+            <h3 style="margin-top:0;">{st.title}</h3>
+            <p class="small" style="margin-bottom:0;">Číst studii →</p>
+          </a>
+        ))}
+      </div>
     </>
   )}
 

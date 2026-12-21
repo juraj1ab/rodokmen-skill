@@ -2,15 +2,31 @@
 import Base from '../../layouts/Base.astro';
 import PersonLink from '../../components/PersonLink.astro';
 import Record from '../../components/Record.astro';
-import { lines, people, hypotheses, href, genName, statusClass, lineByK } from '../../lib/data.js';
+import FamilyMap from '../../components/FamilyMap.astro';
+import { lines, people, records, hypotheses, href, genName, statusClass, lineByK, dateKey } from '../../lib/data.js';
+import site from '../../data/site.json';
 
 export function getStaticPaths() {
   return Object.keys(lines).map((slug) => ({ params: { slug } }));
 }
 const l = lines[Astro.params.slug];
+const allLines = Object.values(lines).sort((a, b) => a.k - b.k);
+const idx = allLines.findIndex((x) => x.slug === l.slug);
+const prevLine = allLines[(idx - 1 + allLines.length) % allLines.length];
+const nextLine = allLines[(idx + 1) % allLines.length];
+
 const members = l.people.map((s) => ({ ...people[s], gen: l.gens[s] }));
 const gens = [...new Set(members.map((p) => p.gen))].sort((a, b) => a - b);
 const partnerLine = lineByK[l.k ^ 1];
+
+const docCount = members.filter((p) => p.st === 'doc').length;
+const lineRecKeys = [...new Set(members.flatMap((p) => p.records ?? []))].filter((k) => records[k]);
+const lineRecords = lineRecKeys
+  .map((k) => records[k])
+  .sort((a, b) => dateKey(a.date || '') - dateKey(b.date || ''));
+const previewTimeline = lineRecords.slice(0, 12);
+const restTimeline = lineRecords.slice(12);
+const hasMapPlaces = site.places.some((pl) => pl.lines.some((ln) => ln.k === l.k));
 ---
 <Base title={`Rod ${l.name}`}>
   <p class="crumbs"><a href="/rody/">Rody</a></p>
@@ -22,7 +38,72 @@ const partnerLine = lineByK[l.k ^ 1];
         sousedního rodu <a href={href.line(partnerLine.slug)}>{partnerLine.name}</a>; jejich {people[people[l.root].child].sex === 'M' ? 'syn' : 'dcera'} <PersonLink slug={people[l.root].child} />.</>
     )}
   </p>
+
+  <div class="chips" style="margin:0.8rem 0 0.5rem;">
+    <span class="chip"><strong>{members.length}</strong> předků</span>
+    <span class="chip st-doc"><strong>{docCount}/{members.length}</strong> doložených matrikou</span>
+    <span class="chip"><strong>{lineRecords.length}</strong> matričních zápisů</span>
+  </div>
   <p class="small muted">Rodokmen je rozdělený do osmi rodů podle osmi pradědečků a prababiček – každý manželský pár proto patří do dvou sousedních rodů.</p>
+
+  {l.story && (
+    <section class="card line-story" style={`--c:${l.color}`}>
+      <h2>Příběh rodu</h2>
+      <dl class="line-story-meta">
+        {l.story.span && <div><dt>Období</dt><dd>{l.story.span}</dd></div>}
+        {l.story.places && <div><dt>Kde žili</dt><dd>{l.story.places}</dd></div>}
+        {l.story.occupations && <div><dt>Povolání</dt><dd>{l.story.occupations}</dd></div>}
+      </dl>
+      <div class="prose">
+        {(l.story.intro ?? []).map((p) => <p>{p}</p>)}
+      </div>
+    </section>
+  )}
+
+  {hasMapPlaces && (
+    <section class="line-map-section">
+      <div class="section-head">
+        <h2 style="margin-top:0;border:0;padding:0;">Kde rod žil</h2>
+        <a class="small" href="/mapa/">Celá mapa všech rodů →</a>
+      </div>
+      <FamilyMap height="280px" compact onlyLine={l.k} />
+    </section>
+  )}
+
+  {lineRecords.length > 0 && (
+    <section class="line-timeline">
+      <h2>Časová osa klíčových záznamů</h2>
+      <ol class="timeline-list" style={`--c:${l.color}`}>
+        {previewTimeline.map((r) => (
+          <li>
+            <span class="tl-date">{r.date || '—'}</span>
+            <div class="tl-body">
+              <span class="kind">{r.kindName || r.kind}</span>
+              <a href={href.record(r.key)}>{r.title}</a>
+              {r.summary && <p class="small muted tl-sum">{r.summary}</p>}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {restTimeline.length > 0 && (
+        <details class="tl-more">
+          <summary class="small">Zobrazit všechny záznamy ({lineRecords.length})</summary>
+          <ol class="timeline-list" style={`--c:${l.color};margin-top:0.75rem;`}>
+            {restTimeline.map((r) => (
+              <li>
+                <span class="tl-date">{r.date || '—'}</span>
+                <div class="tl-body">
+                  <span class="kind">{r.kindName || r.kind}</span>
+                  <a href={href.record(r.key)}>{r.title}</a>
+                  {r.summary && <p class="small muted tl-sum">{r.summary}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </section>
+  )}
 
   {gens.map((g) => (
     <>
@@ -51,4 +132,16 @@ const partnerLine = lineByK[l.k ^ 1];
       <div class="recs">{h.records.map((r) => <Record id={r} />)}</div>
     </>
   ))}
+
+  <nav class="line-pager" aria-label="Přehled všech rodů">
+    <a class="card card-link line-pager-link" style={`--c:${prevLine.color}`} href={href.line(prevLine.slug)}>
+      <span class="small muted">← Předchozí rod</span>
+      <strong>{prevLine.name}</strong>
+    </a>
+    <a class="small line-pager-all" href="/rody/">Přehled všech rodů</a>
+    <a class="card card-link line-pager-link next" style={`--c:${nextLine.color}`} href={href.line(nextLine.slug)}>
+      <span class="small muted">Další rod →</span>
+      <strong>{nextLine.name}</strong>
+    </a>
+  </nav>
 </Base>

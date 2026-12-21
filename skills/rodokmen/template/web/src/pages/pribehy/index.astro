@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import DocGrid from '../../components/DocGrid.astro';
 import { docs, config, lineByK, href } from '../../lib/data.js';
 import { Content, frontmatter } from '../../generated/pribeh.md';
 const line = lineByK[config.pribeh?.rod ?? 8];
@@ -18,11 +19,7 @@ const line = lineByK[config.pribeh?.rod ?? 8];
   {docs.length > 0 && (
     <>
       <h2>Rodinné dokumenty a fotografie</h2>
-      <div class="docs">
-        {docs.map((d) => (
-          <figure><a href={`/img/${d.img}.jpg`} target="_blank" rel="noopener"><img src={`/img/${d.img}.jpg`} alt={d.caption} loading="lazy" /></a><figcaption>{d.caption}</figcaption></figure>
-        ))}
-      </div>
+      <DocGrid items={docs} />
     </>
   )}
 </Base>

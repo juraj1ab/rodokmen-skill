@@ -1,0 +1,25 @@
+---
+import Base from '../layouts/Base.astro';
+import DocGrid from '../components/DocGrid.astro';
+import { docs } from '../lib/data.js';
+
+const photos = docs
+  .filter((d) => (d.typ ? d.typ === 'foto' : d.img.startsWith('foto_')))
+  .sort((a, b) => (a.year ?? 9999) - (b.year ?? 9999));
+---
+<Base title="Galerie">
+  <h1>Fotky příbuzných</h1>
+  <p class="lead">
+    {photos.length > 0
+      ? `Rodinné fotografie na jednom místě (${photos.length}). Kliknutím na fotku otevřete plné rozlišení.`
+      : 'Zatím zde nejsou žádné fotografie příbuzných.'}
+  </p>
+
+  {photos.length > 0 ? (
+    <DocGrid items={photos} />
+  ) : (
+    <p class="muted">
+      Fotky přidejte do <code>data/dokumenty.json</code> (s <code>"typ": "foto"</code> nebo názvem <code>foto_…</code>) a spusťte <code>npm run data</code>.
+    </p>
+  )}
+</Base>

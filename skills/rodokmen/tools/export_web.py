@@ -40,7 +40,7 @@ def jload(name, default):
 def load_people():
     ns = {}
     exec(open(os.path.join(DATA, "osoby.py"), encoding="utf-8-sig").read(), ns)
-    for name, default in (("P", {}), ("SIDE", []), ("LINES", {}), ("ISSUES", []), ("HYPOTEZY", []), ("SAME", {})):
+    for name, default in (("P", {}), ("SIDE", []), ("LINES", {}), ("LINE_STORIES", {}), ("ISSUES", []), ("HYPOTEZY", []), ("SAME", {})):
         ns.setdefault(name, default)
     return ns
 
@@ -223,7 +223,7 @@ def cloudflare_files(cfg, digest):
 
 def main():
     ns = load_people()
-    P, LINES, SIDE, ISSUES = ns["P"], ns["LINES"], ns["SIDE"], ns["ISSUES"]
+    P, LINES, LINE_STORIES, SIDE, ISSUES = ns["P"], ns["LINES"], ns["LINE_STORIES"], ns["SIDE"], ns["ISSUES"]
     if 1 not in P:
         sys.exit("V data/osoby.py chybí výchozí osoba (číslo 1).")
     SAME = ns["SAME"]                       # alias Kekulé → kanonické Kekulé (předek v rodokmenu vícekrát)
@@ -281,7 +281,10 @@ def main():
             child=slugs.get(k // 2) if k > 1 else None, spouse=slugs.get(k ^ 1) if k > 1 else None,
             family=None, ownFamily=None, path=path,
             side=[dict(name=s["n"], text=s.get("t", ""), records=[r for r in s.get("r", []) if r in recs]) for s in SIDE if s["k"] == k],
-            docs=[dict(img=d["img"], caption=d.get("popis", "")) for d in docs_cfg if k in d.get("osoby", [])],
+            docs=[dict(img=d["img"], caption=d.get("popis", ""), typ=d.get("typ", ""),
+                       year=d.get("rok"), place=d.get("misto", ""),
+                       people=[slugs[x] for x in d.get("osoby", []) if x in slugs])
+                  for d in docs_cfg if k in d.get("osoby", [])],
             children=[slugs[c] for c in [k // 2] + [a // 2 for a in aliases_of.get(k, [])] if k > 1 and c in slugs],
             also=[dict(k=a, rel=relation(a), line=line_of(a), child=slugs.get(a // 2)) for a in aliases_of.get(k, [])],
         )
@@ -344,9 +347,12 @@ def main():
         if ls in lines:   # dva rody stejného jména (např. Novákové z obou stran) – jinak by jeden tiše zmizel
             print(f"POZOR: rody {lines[ls]['k']} a {k} mají stejný název „{name}“ – rozliš je v LINES (data/osoby.py)")
             ls = f"{ls}-{k}"
-        lines[ls] = dict(k=k, slug=ls, name=name, desc=desc, color=LINE_COLORS[k],
-                                    root=slugs.get(k), people=[p["slug"] for _, p in members],
-                                    gens={p["slug"]: gen(kk) for kk, p in members})
+        entry = dict(k=k, slug=ls, name=name, desc=desc, color=LINE_COLORS[k],
+                     root=slugs.get(k), people=[p["slug"] for _, p in members],
+                     gens={p["slug"]: gen(kk) for kk, p in members})
+        if k in LINE_STORIES:
+            entry["story"] = LINE_STORIES[k]
+        lines[ls] = entry
     lines = {s: l for s, l in lines.items() if l["root"]}
     for p in people.values():
         p["lineSlug"] = next((l["slug"] for l in lines.values() if l["k"] == p["line"]), None)
@@ -385,7 +391,9 @@ def main():
                 issues=[dict(title=i, text="") if isinstance(i, str) else dict(title=i[0], text=i[1]) for i in ISSUES
                         if isinstance(i, str) or (isinstance(i, (tuple, list)) and len(i) == 2)],   # jiné hlásí kontrola.py
                 stats=stats, hypotheses=hypotheses,
-                docs=[dict(img=d["img"], caption=d.get("popis", ""), people=[slugs[k] for k in d.get("osoby", []) if k in slugs])
+                docs=[dict(img=d["img"], caption=d.get("popis", ""), typ=d.get("typ", ""),
+                           year=d.get("rok"), place=d.get("misto", ""),
+                           people=[slugs[k] for k in d.get("osoby", []) if k in slugs])
                       for d in docs_cfg if os.path.exists(os.path.join(VYREZY, d["img"] + ".jpg"))])
 
     write(os.path.join(WEB, "src", "data", "site.json"), json.dumps(site, ensure_ascii=False, indent=1))

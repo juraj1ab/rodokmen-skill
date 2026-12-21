@@ -3,17 +3,26 @@
 import 'leaflet/dist/leaflet.css';
 import site from '../data/site.json';
 import { lineByK, people, href } from '../lib/data.js';
-const { height = '70vh', compact = false } = Astro.props;
+const { height = '70vh', compact = false, onlyLine = null } = Astro.props;
 const ROOT_COLOR = '#8a6d52';
 const lines = Object.fromEntries(Object.values(lineByK).map((l) => [l.k, { name: l.name, color: l.color, slug: l.slug }]));
 lines[0] = { name: 'rodiče a prarodiče', color: ROOT_COLOR, slug: null };
+const filteredPlaces = onlyLine == null
+  ? site.places
+  : site.places
+      .map((pl) => ({ ...pl, lines: pl.lines.filter((ln) => ln.k === onlyLine) }))
+      .filter((pl) => pl.lines.length > 0);
 const names = {};
-for (const pl of site.places) for (const l of pl.lines) for (const s of l.people) names[s] = [people[s].name, people[s].years, href.person(s)];
-const payload = JSON.stringify({ places: site.places, lines, names, compact });
+for (const pl of filteredPlaces) for (const l of pl.lines) for (const s of l.people) names[s] = [people[s].name, people[s].years, href.person(s)];
+const payload = JSON.stringify({ places: filteredPlaces, lines, names, compact });
 ---
 <div class="fmap" style={`height:${height}`} data-map={payload}></div>
-{!compact && (
+{!compact && onlyLine == null && (
   <div class="fmap-legend">
+    <div class="fmap-legend-actions">
+      <button type="button" class="filter-btn" data-map-all="1">Všechny rody</button>
+      <button type="button" class="filter-btn" data-map-all="0">Zrušit výběr</button>
+    </div>
     {Object.entries(lines).filter(([k]) => k !== '0').map(([k, l]) => (
       <label><input type="checkbox" data-line={k} checked /><span class="dot" style={`background:${l.color}`}></span>{l.name}</label>
     ))}
@@ -87,10 +96,21 @@ const payload = JSON.stringify({ places: site.places, lines, names, compact });
     }
     if (bounds.length) map.fitBounds(L.latLngBounds(bounds), { padding: [20, 20], maxZoom: 11 });
     else map.setView([49.8, 15.5], 7);
-    el.parentElement?.querySelectorAll<HTMLInputElement>('.fmap-legend input').forEach((cb) =>
+    const checkboxes = el.parentElement?.querySelectorAll<HTMLInputElement>('.fmap-legend input') ?? [];
+    checkboxes.forEach((cb) =>
       cb.addEventListener('change', () => {
         const g = groups[cb.dataset.line!];
         if (g) cb.checked ? g.addTo(map) : g.remove();
+      })
+    );
+    el.parentElement?.querySelectorAll<HTMLButtonElement>('.fmap-legend-actions button[data-map-all]').forEach((btn) =>
+      btn.addEventListener('click', () => {
+        const checked = btn.dataset.mapAll === '1';
+        checkboxes.forEach((cb) => {
+          cb.checked = checked;
+          const g = groups[cb.dataset.line!];
+          if (g) checked ? g.addTo(map) : g.remove();
+        });
       })
     );
   }

@@ -82,9 +82,11 @@ předků bez obce vypíše v hranatých závorkách slova z faktů, která vypad
 jen ji výraz `re` nechytí ve skloňovaném tvaru („v Přesece“ × `Přesek`) – uprav výraz (`Přese?[kc]`).
 
 ## `dokumenty.json` – rodinné fotky a dokumenty na webu
-`[{"img": "foto_svatba_1919", "popis": "Svatba Jana a Josefy, Holice 1919.", "osoby": [8, 9]}]` – `popis` je na webu
-vidět jako popisek, vyplň ho (stejně jako `t` u bočních příbuzných).
-Obrázek ulož přes `vyrez.py dokumenty/<sken>.jpg foto_svatba_1919` (vznikne `vyrezy/` i `zdroje/`).
+`[{"img": "foto_1919_svatba_novak_holice", "typ": "foto", "rok": 1919, "misto": "Holice", "popis": "Svatba Jana a Josefy, Holice 1919. Zleva: ...", "osoby": [8, 9]}]`
+- `popis` je na webu vidět jako popisek, vyplň ho (stejně jako `t` u bočních příbuzných). U skupinových fotek uveď osoby v pořadí zleva doprava.
+- `osoby` jsou čísla předků, na jejichž profilech se fotka zobrazí; fotku i záznam drž vždy jen jednou, i když je na ní více lidí.
+- `typ` (`"foto"` nebo `"dokument"`), `rok` a `misto` jsou volitelné – v galerii (`/galerie/`) se zobrazují jen fotky (`"typ": "foto"` nebo klíč `foto_*`), seřazené podle roku.
+- Obrázek ulož přes `vyrez.py dokumenty/<sken>.jpg foto_1919_svatba_novak_holice` (vznikne `vyrezy/` i `zdroje/`).
 
 ## `web.json` – nastavení webu
 Viz `web.md`.
